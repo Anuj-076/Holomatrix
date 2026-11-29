@@ -527,3 +527,21 @@
     const onUp = () => { drag = false; sched(); }, onScrl = () => { if (!bub.hidden) requestAnimationFrame(place); };
     function onKey(e) {
       const k = String(e.key).toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); save($('[data-act="save"]')); }
+      else if ((e.ctrlKey || e.metaKey) && k === 'k' && rtOf(document.activeElement)) { e.preventDefault(); remember(); addLink(); }
+    }
+    function shut() {
+      clearInterval(timer); cancelAnimationFrame(raf);
+      removeEventListener('beforeunload', guard); removeEventListener('resize', onScrl);
+      document.removeEventListener('selectionchange', sched); document.removeEventListener('mouseup', onUp); document.removeEventListener('keyup', sched); document.removeEventListener('keydown', onKey, true);
+      root.remove(); document.body.classList.remove('no-scroll');
+    }
+    addEventListener('beforeunload', guard); addEventListener('resize', onScrl);
+    document.addEventListener('selectionchange', sched); document.addEventListener('mouseup', onUp); document.addEventListener('keyup', sched); document.addEventListener('keydown', onKey, true);
+    $('.ae-body').addEventListener('scroll', onScrl);
+
+    drawBlocks(); drawSide(); if (!row.id) $('.ae-title').focus();
+  }
+
+  window.HoloArticleEditor = { open };
+})();
