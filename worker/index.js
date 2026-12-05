@@ -1,4 +1,4 @@
-/* Holomatrix Worker: clean URLs + /api/announce (multi-provider email pool) + /api/ai-chat + /api/ai-test + /api/health */
+/* Holomatrix Worker: clean URLs + /api/announce (multi-provider email pool) + /api/ai-chat + /api/ai-test + /api/pay (donations) + /api/health */
 const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /* New-style Supabase keys (sb_publishable_ / sb_secret_) go in the apikey header only */
@@ -24,6 +24,7 @@ export default {
     if (p === '/api/announce') return announce(req, env);
     if (p === '/api/ai-chat') return aiChat(req, env);
     if (p === '/api/ai-test') return aiTest(req, env);
+    if (p.startsWith('/api/pay/')) return pay(req, env, p);
     if (p.startsWith('/api/')) return json({ error: 'Not found' }, 404);
     if (/^\/funds(\/|$)/.test(p)) return Response.redirect(url.origin + '/contribute' + p.slice(6) + url.search, 301);   // old links keep working
     for (const [re, to] of PAGES) {
@@ -36,8 +37,9 @@ export default {
 
 function health(env) {
   const o = {};
-  ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'BREVO_API_KEY', 'BREVO_SENDER_EMAIL', 'MAILJET_API_KEY', 'MAILJET_SECRET_KEY', 'RESEND_API_KEY', 'SITE_URL', 'GEMINI_API_KEY', 'GROQ_API_KEY', 'OPENROUTER_API_KEY'].forEach(n => { o[n] = !!env[n]; });
-  o.AI_binding = !!env.AI;
+  ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'BREVO_API_KEY', 'BREVO_SENDER_EMAIL', 'MAILJET_API_KEY', 'MAILJET_SECRET_KEY', 'RESEND_API_KEY', 'SITE_URL', 'GEMINI_API_KEY', 'GROQ_API_KEY', 'OPENROUTER_API_KEY',
+    'RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET', 'PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET', 'PAYPAL_WEBHOOK_ID'].forEach(n => { o[n] = !!env[n]; });
+  o.AI_binding = !!env.AI; o.PAYPAL_ENV = env.PAYPAL_ENV || 'sandbox';
   return json(o);
 }
 
@@ -151,6 +153,139 @@ async function announce(req, env) {
     await fetch(SB + '/rest/v1/audit_logs', { method: 'POST', headers: wh, body: JSON.stringify({ actor_id: user.id, actor_email: user.email, action: 'announcement.send', target: subject, details: { subject, recipients: sent, failed } }) });
     return json({ ok: true, sent, failed });
   } catch (e) { return json({ error: 'Unexpected server error.' }, 500); }
+}
+
+/* ======================= Donations: Razorpay (Card + UPI, rupees) and PayPal (international, US dollars) =======================
+   The donor chooses the amount. The server checks the minimum and maximum, creates the payment with the provider,
+   checks the result, and records it in the donations table. Card and UPI details never touch this server. */
+const num = (v, d) => { const n = parseFloat(v); return n > 0 ? n : d; };
+const limits = env => ({ minInr: num(env.DONATE_MIN_INR, 50), minUsd: num(env.DONATE_MIN_USD, 1), maxInr: num(env.DONATE_MAX_INR, 500000), maxUsd: num(env.DONATE_MAX_USD, 5000) });
+const hexOf = buf => Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+async function hmac(secret, msg) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return hexOf(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(msg)));
+}
+const same = (a, b) => { a = String(a || ''); b = String(b || ''); if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
+const rzAuth = env => 'Basic ' + btoa(env.RAZORPAY_KEY_ID + ':' + env.RAZORPAY_KEY_SECRET);
+const ppBase = env => env.PAYPAL_ENV === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com';
+async function ppToken(env) {
+  const r = await fetch(ppBase(env) + '/v1/oauth2/token', { method: 'POST', headers: { Authorization: 'Basic ' + btoa(env.PAYPAL_CLIENT_ID + ':' + env.PAYPAL_CLIENT_SECRET), 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=client_credentials' });
+  if (!r.ok) throw new Error('paypal token ' + r.status);
+  return (await r.json()).access_token;
+}
+async function recordDonation(env, row) {
+  try {
+    const r = await fetch(env.SUPABASE_URL + '/rest/v1/donations?on_conflict=provider,provider_payment_id', { method: 'POST', headers: Object.assign({}, svc(env), { Prefer: 'resolution=ignore-duplicates,return=minimal' }), body: JSON.stringify(row) });
+    if (!r.ok) console.log('donation not saved ' + r.status + ' ' + (await r.text()).slice(0, 200));
+  } catch (e) { console.log('donation not saved ' + e.message); }
+}
+async function markRefunded(env, provider, id) {
+  try { await fetch(env.SUPABASE_URL + '/rest/v1/donations?provider=eq.' + provider + '&provider_payment_id=eq.' + encodeURIComponent(id), { method: 'PATCH', headers: Object.assign({}, svc(env), { Prefer: 'return=minimal' }), body: JSON.stringify({ status: 'refunded' }) }); } catch (e) {}
+}
+
+async function pay(req, env, p) {
+  const L = limits(env), name = env.DONATE_NAME || 'Holomatrix';
+  const rzOk = !!(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET), ppOk = !!(env.PAYPAL_CLIENT_ID && env.PAYPAL_CLIENT_SECRET);
+  if (p === '/api/pay/config' && req.method === 'GET') {
+    return json({ name, razorpay: rzOk, paypal: ppOk, razorpayKey: rzOk ? env.RAZORPAY_KEY_ID : '', paypalClientId: ppOk ? env.PAYPAL_CLIENT_ID : '', min: { inr: L.minInr, usd: L.minUsd }, max: { inr: L.maxInr, usd: L.maxUsd } });
+  }
+  if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+  const raw = await req.text();
+  try {
+    if (p === '/api/pay/razorpay/webhook') return await rzWebhook(env, req, raw);
+    if (p === '/api/pay/paypal/webhook') return await ppWebhook(env, req, raw);
+    let b = {}; try { b = JSON.parse(raw || '{}'); } catch (e) {}
+    if (p === '/api/pay/razorpay/order') return await rzOrder(env, L, b);
+    if (p === '/api/pay/razorpay/verify') return await rzVerify(env, b);
+    if (p === '/api/pay/paypal/order') return await ppOrder(env, L, b, name);
+    if (p === '/api/pay/paypal/capture') return await ppCapture(env, b);
+    return json({ error: 'Not found' }, 404);
+  } catch (e) {
+    console.log('pay error ' + p + ' ' + String(e && e.message).slice(0, 200));
+    return json({ error: 'Payments are not available right now. Please try again in a moment.' }, 502);
+  }
+}
+
+async function rzOrder(env, L, b) {
+  if (!(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET)) return json({ error: 'Card and UPI donations are being set up. Please check back soon.' }, 503);
+  const a = Math.round(Number(b.amount));
+  if (!(a > 0)) return json({ error: 'Please enter an amount.' }, 400);
+  if (a < L.minInr) return json({ error: 'The minimum donation is ₹' + L.minInr + '.' }, 400);
+  if (a > L.maxInr) return json({ error: 'The largest single donation we can take online is ₹' + L.maxInr.toLocaleString('en-IN') + '. Please enter a smaller amount.' }, 400);
+  const r = await fetch('https://api.razorpay.com/v1/orders', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: rzAuth(env) }, body: JSON.stringify({ amount: a * 100, currency: 'INR', receipt: 'don_' + Date.now(), notes: { purpose: 'donation' } }) });
+  if (!r.ok) { console.log('razorpay order ' + r.status + ' ' + (await r.text()).slice(0, 200)); return json({ error: 'Could not start the payment. Please try again.' }, 502); }
+  const o = await r.json();
+  return json({ id: o.id, amount: o.amount, currency: o.currency });
+}
+
+async function rzVerify(env, b) {
+  const oid = String(b.order_id || ''), pid = String(b.payment_id || ''), sig = String(b.signature || '');
+  if (!oid || !pid || !sig) return json({ error: 'Missing payment details.' }, 400);
+  if (!same(await hmac(env.RAZORPAY_KEY_SECRET, oid + '|' + pid), sig)) return json({ error: 'We could not confirm this payment.' }, 400);
+  const r = await fetch('https://api.razorpay.com/v1/payments/' + encodeURIComponent(pid), { headers: { Authorization: rzAuth(env) } });
+  const pm = r.ok ? await r.json() : null;
+  if (!pm || pm.order_id !== oid) return json({ error: 'We could not confirm this payment.' }, 400);
+  if (['captured', 'authorized'].indexOf(pm.status) < 0) return json({ error: 'The payment was not completed.' }, 400);
+  await recordDonation(env, { provider: 'razorpay', provider_payment_id: pid, provider_order_id: oid, amount: pm.amount / 100, currency: pm.currency, status: pm.status, method: pm.method || null, email: pm.email || null });
+  return json({ ok: true, amount: pm.amount / 100, currency: pm.currency, ref: pid });
+}
+
+async function rzWebhook(env, req, raw) {
+  if (!env.RAZORPAY_WEBHOOK_SECRET) return json({ error: 'Webhook is not set up.' }, 503);
+  if (!same(await hmac(env.RAZORPAY_WEBHOOK_SECRET, raw), req.headers.get('X-Razorpay-Signature'))) return json({ error: 'Bad signature' }, 400);
+  let ev = {}; try { ev = JSON.parse(raw); } catch (e) {}
+  const pl = ev.payload || {};
+  if (ev.event === 'payment.captured' && pl.payment && pl.payment.entity) {
+    const x = pl.payment.entity;
+    await recordDonation(env, { provider: 'razorpay', provider_payment_id: x.id, provider_order_id: x.order_id || null, amount: x.amount / 100, currency: x.currency, status: 'captured', method: x.method || null, email: x.email || null });
+  } else if (ev.event === 'refund.processed' && pl.refund && pl.refund.entity && pl.refund.entity.payment_id) {
+    await markRefunded(env, 'razorpay', pl.refund.entity.payment_id);
+  }
+  return json({ ok: true });
+}
+
+async function ppOrder(env, L, b, name) {
+  if (!(env.PAYPAL_CLIENT_ID && env.PAYPAL_CLIENT_SECRET)) return json({ error: 'PayPal donations are being set up. Please check back soon.' }, 503);
+  const a = Math.round(Number(b.amount) * 100) / 100;
+  if (!(a > 0)) return json({ error: 'Please enter an amount.' }, 400);
+  if (a < L.minUsd) return json({ error: 'The minimum donation is $' + L.minUsd + '.' }, 400);
+  if (a > L.maxUsd) return json({ error: 'The largest single donation we can take online is $' + L.maxUsd.toLocaleString('en-US') + '. Please enter a smaller amount.' }, 400);
+  const tok = await ppToken(env);
+  const r = await fetch(ppBase(env) + '/v2/checkout/orders', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ intent: 'CAPTURE', purchase_units: [{ description: ('Donation to ' + name).slice(0, 120), amount: { currency_code: 'USD', value: a.toFixed(2) } }] }) });
+  if (!r.ok) { console.log('paypal order ' + r.status + ' ' + (await r.text()).slice(0, 200)); return json({ error: 'Could not start the payment. Please try again.' }, 502); }
+  const o = await r.json();
+  return json({ id: o.id });
+}
+
+async function ppCapture(env, b) {
+  const id = String(b.order_id || '');
+  if (!/^[A-Za-z0-9_-]{6,40}$/.test(id)) return json({ error: 'Missing payment details.' }, 400);
+  const tok = await ppToken(env);
+  const r = await fetch(ppBase(env) + '/v2/checkout/orders/' + id + '/capture', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: '{}' });
+  const j = await r.json().catch(() => ({}));
+  const u = j.purchase_units && j.purchase_units[0], cap = u && u.payments && u.payments.captures && u.payments.captures[0];
+  if (!r.ok || !cap || ['COMPLETED', 'PENDING'].indexOf(cap.status) < 0) return json({ error: 'The payment was not completed. You have not been charged.' }, 400);
+  await recordDonation(env, { provider: 'paypal', provider_payment_id: cap.id, provider_order_id: j.id || id, amount: Number(cap.amount.value), currency: cap.amount.currency_code, status: cap.status.toLowerCase(), method: 'paypal', email: (j.payer && j.payer.email_address) || null });
+  return json({ ok: true, amount: cap.amount.value, currency: cap.amount.currency_code, ref: cap.id });
+}
+
+async function ppWebhook(env, req, raw) {
+  if (!(env.PAYPAL_WEBHOOK_ID && env.PAYPAL_CLIENT_ID && env.PAYPAL_CLIENT_SECRET)) return json({ error: 'Webhook is not set up.' }, 503);
+  let ev = {}; try { ev = JSON.parse(raw); } catch (e) { return json({ error: 'Bad request' }, 400); }
+  const h = n => req.headers.get(n) || '', tok = await ppToken(env);
+  const vr = await fetch(ppBase(env) + '/v1/notifications/verify-webhook-signature', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ auth_algo: h('paypal-auth-algo'), cert_url: h('paypal-cert-url'), transmission_id: h('paypal-transmission-id'), transmission_sig: h('paypal-transmission-sig'), transmission_time: h('paypal-transmission-time'), webhook_id: env.PAYPAL_WEBHOOK_ID, webhook_event: ev }) });
+  if (!vr.ok || (await vr.json()).verification_status !== 'SUCCESS') return json({ error: 'Bad signature' }, 400);
+  const x = ev.resource || {};
+  if (ev.event_type === 'PAYMENT.CAPTURE.COMPLETED' && x.id && x.amount) {
+    const rel = x.supplementary_data && x.supplementary_data.related_ids;
+    await recordDonation(env, { provider: 'paypal', provider_payment_id: x.id, provider_order_id: (rel && rel.order_id) || null, amount: Number(x.amount.value), currency: x.amount.currency_code, status: 'completed', method: 'paypal', email: null });
+  } else if (ev.event_type === 'PAYMENT.CAPTURE.REFUNDED') {
+    const up = (x.links || []).find(l => l.rel === 'up');
+    if (up && up.href) await markRefunded(env, 'paypal', up.href.split('/').pop());
+  }
+  return json({ ok: true });
 }
 
 /* ======================= AI support (Gemini, Groq, OpenRouter, Cloudflare) ======================= */
