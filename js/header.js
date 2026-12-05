@@ -96,7 +96,7 @@
       try { const { data } = await sb.from('profiles').select('username,full_name,avatar_url,profile_completed').eq('id', a.user.id).maybeSingle(); profile = data; } catch (e) {}
       renderProfile();
       const loc = location.pathname.replace(/\/$/, '') || '/';
-      if (profile && profile.profile_completed === false && !['/welcome', '/login', '/signup', '/privacy', '/terms'].includes(loc)) { UI.go('/welcome?next=' + encodeURIComponent(location.pathname + location.search)); return; }
+      if (profile && profile.profile_completed === false && !['/welcome', '/login', '/signup', '/privacy', '/terms', '/refund'].includes(loc)) { UI.go('/welcome?next=' + encodeURIComponent(location.pathname + location.search)); return; }
       const s = document.createElement('script'); s.src = '/js/inbox.js';
       s.onload = () => inboxRes(window.HoloInbox || null); s.onerror = () => inboxRes(null);
       document.body.appendChild(s);
@@ -106,7 +106,10 @@
   const foot = document.getElementById('site-footer');
   if (foot) {
     foot.innerHTML = '<footer class="sf"><div class="wide"><div class="sf-row"><span>© ' + new Date().getFullYear() + ' <span data-t="brand.name">Holomatrix</span></span>' +
-      '<div class="sf-links"><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a></div><div class="sf-soc">' + socHtml() + '</div></div></div></footer>';
+      '<div class="sf-links"><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a><a href="/refund">Refund Policy</a></div><div class="sf-soc">' + socHtml() + '</div></div></div></footer>';
     Site.applyAll();
   }
+  /* the home page has its own footer: add the same link there */
+  const hf = document.querySelector('.footer-links');
+  if (hf && !hf.querySelector('a[href="/refund"]')) hf.insertAdjacentHTML('beforeend', '<a href="/refund">Refund Policy</a>');
 })();
