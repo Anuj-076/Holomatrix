@@ -24,9 +24,7 @@
     "PAYPAL_ENV": "sandbox",
     "DONATE_NAME": "Holomatrix",
     "DONATE_MIN_INR": "50",
-    "DONATE_MIN_USD": "1",
-    "DONATE_MAX_INR": "500000",
-    "DONATE_MAX_USD": "5000"
+    "DONATE_MIN_USD": "1"
   },
   "observability": { "enabled": true }
 }
