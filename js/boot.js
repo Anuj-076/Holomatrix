@@ -57,17 +57,12 @@
     });
   } catch (e) {}
 
-  /* ---- Intro (home page, once per session) or curtain (everything else) ---- */
+  /* ---- Page curtain (first visit and page changes). The long brain intro was removed: the home page opens straight away. ---- */
   try {
     var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var coming = sessionStorage.getItem('holo-vt');
     var seen = sessionStorage.getItem('holo-seen');
-    var introDone = sessionStorage.getItem('holo-intro');
-    var onHome = /^\/(landing\/?)?$/.test(location.pathname);
-    if (!reduce && onHome && !introDone && !coming) {
-      d.classList.add('intro-on');
-      setTimeout(function () { d.classList.remove('intro-on'); }, 30000);
-    } else if (!reduce && (coming || !seen)) {
+    if (!reduce && (coming || !seen)) {
       d.classList.add('vt-in');
       setTimeout(function () { d.classList.remove('vt-in'); }, 4500);
     }
