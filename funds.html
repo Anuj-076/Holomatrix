@@ -34,10 +34,10 @@
     .pay-tile { display: grid; justify-items: center; align-content: center; gap: 10px; min-height: 112px; padding: 14px 8px; border-radius: 18px; border: 1.5px solid var(--border); background: var(--surface-2); color: var(--text); font-weight: 600; transition: border-color .2s, background .2s, transform .2s, box-shadow .2s; }
     .pay-tile:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--hl, var(--accent)) 55%, var(--border)); }
     .pay-tile[aria-checked="true"] { border-color: var(--hl, var(--accent)); background: color-mix(in srgb, var(--hl, var(--accent)) 12%, var(--surface)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--hl, var(--accent)) 22%, transparent); }
-    .pay-ti { height: 40px; display: grid; place-items: center; }
-    .pay-ti svg { width: 44px; height: 30px; }
-    .pay-ti.lg { background: #fff; border-radius: 10px; padding: 5px 12px; color: #111; font-weight: 700; }
-    .pay-ti img { height: 28px; width: auto; max-width: 76px; object-fit: contain; display: block; }
+    /* the three logo badges: same size, black, so the black-background logo files blend in on dark and light */
+    .pay-ti { width: 100%; max-width: 132px; height: 46px; padding: 5px 10px; border-radius: 12px; background: #000; color: #fff; display: grid; place-items: center; border: 1px solid rgba(255, 255, 255, .12); }
+    .pay-ti svg { width: 34px; height: 23px; display: block; }
+    .pay-ti img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; display: block; }
     .pay-amt { display: flex; align-items: center; gap: 6px; padding: 6px 20px; border-radius: 18px; border: 1.5px solid var(--border); background: var(--surface-2); transition: border-color .2s, box-shadow .2s; }
     .pay-amt:focus-within { border-color: var(--hl, var(--accent)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--hl, var(--accent)) 18%, transparent); }
     .pay-sym { font-family: var(--font-head); font-size: 1.9rem; font-weight: 700; color: var(--muted); }
@@ -74,7 +74,6 @@
       <p class="note" data-t="funds.donate.note2" data-multiline>Holomatrix runs on curiosity, and curiosity needs support. Every contribution, big or small, helps us explore more and share what we discover.</p>
       <div class="don-pts">
         <div class="don-pt"><i>🔬</i><span data-t="funds.donate.w0">Funds independent research</span></div>
-        <div class="don-pt"><i>🖥️</i><span data-t="funds.donate.w2">Covers the tools and servers behind this site</span></div>
       </div>
       <div class="don-cta"><a class="btn btn-primary btn-lg" href="/contribute/checkout"><span data-t="funds.donate.btn">Donate</span></a></div>
     </section>
