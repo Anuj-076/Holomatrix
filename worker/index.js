@@ -156,10 +156,11 @@ async function announce(req, env) {
 }
 
 /* ======================= Donations: Razorpay (Card + UPI, rupees) and PayPal (international, US dollars) =======================
-   The donor chooses the amount. The server checks the minimum and maximum, creates the payment with the provider,
-   checks the result, and records it in the donations table. Card and UPI details never touch this server. */
+   The donor chooses the amount. The server checks the minimum, creates the payment with the provider,
+   checks the result, and records it in the donations table. There is no upper limit of our own (the providers and banks have theirs).
+   Card and UPI details never touch this server. */
 const num = (v, d) => { const n = parseFloat(v); return n > 0 ? n : d; };
-const limits = env => ({ minInr: num(env.DONATE_MIN_INR, 50), minUsd: num(env.DONATE_MIN_USD, 1), maxInr: num(env.DONATE_MAX_INR, 500000), maxUsd: num(env.DONATE_MAX_USD, 5000) });
+const limits = env => ({ minInr: num(env.DONATE_MIN_INR, 50), minUsd: num(env.DONATE_MIN_USD, 1) });
 const hexOf = buf => Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
 async function hmac(secret, msg) {
   const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -172,6 +173,11 @@ async function ppToken(env) {
   const r = await fetch(ppBase(env) + '/v1/oauth2/token', { method: 'POST', headers: { Authorization: 'Basic ' + btoa(env.PAYPAL_CLIENT_ID + ':' + env.PAYPAL_CLIENT_SECRET), 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=client_credentials' });
   if (!r.ok) throw new Error('paypal token ' + r.status);
   return (await r.json()).access_token;
+}
+/* the provider's own reason when it refuses an amount (for example a payment limit) */
+async function provMsg(r) {
+  try { const j = JSON.parse(await r.text()); return String((j.error && j.error.description) || (j.details && j.details[0] && j.details[0].description) || j.message || '').slice(0, 200); }
+  catch (e) { return ''; }
 }
 async function recordDonation(env, row) {
   try {
@@ -187,7 +193,7 @@ async function pay(req, env, p) {
   const L = limits(env), name = env.DONATE_NAME || 'Holomatrix';
   const rzOk = !!(env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET), ppOk = !!(env.PAYPAL_CLIENT_ID && env.PAYPAL_CLIENT_SECRET);
   if (p === '/api/pay/config' && req.method === 'GET') {
-    return json({ name, razorpay: rzOk, paypal: ppOk, razorpayKey: rzOk ? env.RAZORPAY_KEY_ID : '', paypalClientId: ppOk ? env.PAYPAL_CLIENT_ID : '', min: { inr: L.minInr, usd: L.minUsd }, max: { inr: L.maxInr, usd: L.maxUsd } });
+    return json({ name, razorpay: rzOk, paypal: ppOk, razorpayKey: rzOk ? env.RAZORPAY_KEY_ID : '', paypalClientId: ppOk ? env.PAYPAL_CLIENT_ID : '', min: { inr: L.minInr, usd: L.minUsd } });
   }
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   const raw = await req.text();
@@ -211,9 +217,11 @@ async function rzOrder(env, L, b) {
   const a = Math.round(Number(b.amount));
   if (!(a > 0)) return json({ error: 'Please enter an amount.' }, 400);
   if (a < L.minInr) return json({ error: 'The minimum donation is ₹' + L.minInr + '.' }, 400);
-  if (a > L.maxInr) return json({ error: 'The largest single donation we can take online is ₹' + L.maxInr.toLocaleString('en-IN') + '. Please enter a smaller amount.' }, 400);
   const r = await fetch('https://api.razorpay.com/v1/orders', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: rzAuth(env) }, body: JSON.stringify({ amount: a * 100, currency: 'INR', receipt: 'don_' + Date.now(), notes: { purpose: 'donation' } }) });
-  if (!r.ok) { console.log('razorpay order ' + r.status + ' ' + (await r.text()).slice(0, 200)); return json({ error: 'Could not start the payment. Please try again.' }, 502); }
+  if (!r.ok) {
+    const m = await provMsg(r); console.log('razorpay order ' + r.status + ' ' + m);
+    return json({ error: r.status === 400 && m ? m : 'Could not start the payment. Please try again.' }, r.status === 400 ? 400 : 502);
+  }
   const o = await r.json();
   return json({ id: o.id, amount: o.amount, currency: o.currency });
 }
@@ -249,11 +257,13 @@ async function ppOrder(env, L, b, name) {
   const a = Math.round(Number(b.amount) * 100) / 100;
   if (!(a > 0)) return json({ error: 'Please enter an amount.' }, 400);
   if (a < L.minUsd) return json({ error: 'The minimum donation is $' + L.minUsd + '.' }, 400);
-  if (a > L.maxUsd) return json({ error: 'The largest single donation we can take online is $' + L.maxUsd.toLocaleString('en-US') + '. Please enter a smaller amount.' }, 400);
   const tok = await ppToken(env);
   const r = await fetch(ppBase(env) + '/v2/checkout/orders', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
     body: JSON.stringify({ intent: 'CAPTURE', purchase_units: [{ description: ('Donation to ' + name).slice(0, 120), amount: { currency_code: 'USD', value: a.toFixed(2) } }] }) });
-  if (!r.ok) { console.log('paypal order ' + r.status + ' ' + (await r.text()).slice(0, 200)); return json({ error: 'Could not start the payment. Please try again.' }, 502); }
+  if (!r.ok) {
+    const m = await provMsg(r); console.log('paypal order ' + r.status + ' ' + m);
+    return json({ error: (r.status === 400 || r.status === 422) && m ? m : 'Could not start the payment. Please try again.' }, r.status === 400 || r.status === 422 ? 400 : 502);
+  }
   const o = await r.json();
   return json({ id: o.id });
 }
