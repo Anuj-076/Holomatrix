@@ -7,8 +7,8 @@
   const CARD = '<svg viewBox="0 0 48 32" aria-hidden="true"><rect x="1.5" y="1.5" width="45" height="29" rx="5" fill="none" stroke="currentColor" stroke-width="3"/><rect x="1.5" y="8" width="45" height="6" fill="currentColor"/><rect x="7" y="21" width="12" height="4" rx="2" fill="currentColor"/></svg>';
   const TILES = [
     ['card', 'Card', '<span class="pay-ti">' + CARD + '</span>'],
-    ['upi', 'UPI', '<span class="pay-ti lg"><img src="/css/pay/upi.svg" alt="UPI"></span>'],
-    ['paypal', 'PayPal', '<span class="pay-ti lg"><img src="/css/pay/paypal.svg" alt="PayPal"></span>']
+    ['upi', 'UPI', '<span class="pay-ti"><img src="/css/pay/upi.jpg" alt="UPI"></span>'],
+    ['paypal', 'PayPal', '<span class="pay-ti"><img src="/css/pay/paypal.jpg" data-fb="/css/paypal.jpg" alt="PayPal"></span>']
   ];
   let cfg = null, started = false, rzP = null, ppP = null;
 
@@ -40,7 +40,10 @@
       '<p class="pay-secure" id="pay-secure"></p></div>' +
       '<p class="pay-links"><a href="/refund">Refund policy</a><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Service</a></p></div>';
     const $ = s => chk.querySelector(s), inp = $('#pay-in'), err = $('#pay-err'), go = $('#pay-go'), pp = $('#pay-pp');
-    chk.querySelectorAll('.pay-ti img').forEach(i => i.addEventListener('error', () => i.replaceWith(document.createTextNode(i.alt))));
+    /* a missing logo file falls back to its second location, then to the plain word */
+    chk.querySelectorAll('.pay-ti img').forEach(i => i.addEventListener('error', () => {
+      if (i.dataset.fb && i.getAttribute('src') !== i.dataset.fb) i.src = i.dataset.fb; else i.replaceWith(document.createTextNode(i.alt));
+    }));
     const showErr = m => { err.textContent = m || ''; err.hidden = !m; };
     const ready = () => method === 'paypal' ? cfg.paypal : cfg.razorpay;
     const label = () => 'Donate' + (amount ? ' ' + SYM[cur()] + amount : '');
@@ -120,15 +123,13 @@
     chk.querySelector('#pay-chips').addEventListener('click', e => { const c = e.target.closest('.pay-chip'); if (!c) return; amount = c.dataset.v; inp.value = amount; showErr(''); light(); });
     inp.addEventListener('input', () => {
       let v = inp.value;
-      if (cur() === 'INR') v = v.replace(/\D/g, '').slice(0, 7);
-      else { v = v.replace(/[^\d.]/g, ''); const parts = v.split('.'); v = parts.length > 1 ? parts[0].slice(0, 6) + '.' + parts.slice(1).join('').slice(0, 2) : parts[0].slice(0, 6); }
+      if (cur() === 'INR') v = v.replace(/\D/g, '').slice(0, 10);
+      else { v = v.replace(/[^\d.]/g, ''); const parts = v.split('.'); v = parts.length > 1 ? parts[0].slice(0, 10) + '.' + parts.slice(1).join('').slice(0, 2) : parts[0].slice(0, 10); }
       inp.value = amount = v; showErr(''); light();
     });
     inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !go.hidden) go.click(); });
     sync();
   }
-
-  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('#pay-again'); if (a && !chk.querySelector('.pay-card:not(.pay-ok)')) { /* handled on the button itself */ } });
 
   /* /contribute/donate = the note and the Donate button.  /contribute/checkout = the payment page.  Anything else opens Donate. */
   C.tabs({ el: tabs, items: [['donate', 'Donate'], ['checkout', 'Pay']], onChange: id => { donate.hidden = id !== 'donate'; chk.hidden = id !== 'checkout'; if (id === 'checkout') start(); } });
