@@ -1,5 +1,5 @@
 /* Contribute: the Donate page and the payment page (/contribute/checkout).
-   Card and UPI = Razorpay (rupees). PayPal = international (US dollars). The donor always chooses the amount. */
+   Card and UPI = Razorpay (rupees). PayPal = international (US dollars). The donor always chooses the amount; the minimum is always shown. */
 (function () {
   'use strict';
   const C = HoloCommon, esc = UI.esc, tabs = document.getElementById('tabs'), donate = document.getElementById('donate'), chk = document.getElementById('checkout');
@@ -31,6 +31,7 @@
   function build() {
     let method = 'card', amount = '', ppDone = false, busy = false;
     const cur = () => method === 'paypal' ? 'USD' : 'INR';
+    const minTxt = () => cur() === 'USD' ? '$' + cfg.min.usd : '₹' + cfg.min.inr;
     chk.innerHTML = '<div class="pay-wrap"><a class="pay-back" href="/contribute/donate">← Back</a><h2 class="pay-h">Make a donation</h2><p class="pay-sub">Choose how you would like to pay, then enter any amount you wish.</p>' +
       '<div class="pay-card"><div class="pay-lab">Payment method</div><div class="pay-tiles" role="radiogroup" aria-label="Payment method">' +
       TILES.map(t => '<button type="button" class="pay-tile" role="radio" aria-checked="false" data-m="' + t[0] + '">' + t[2] + '<span>' + t[1] + '</span></button>').join('') + '</div>' +
@@ -54,8 +55,8 @@
       $('#pay-sym').textContent = SYM[cur()]; inp.value = amount; inp.inputMode = cur() === 'USD' ? 'decimal' : 'numeric';
       $('#pay-chips').innerHTML = CHIPS[cur()].map(v => '<button type="button" class="pay-chip" data-v="' + v + '">' + SYM[cur()] + v.toLocaleString(cur() === 'INR' ? 'en-IN' : 'en-US') + '</button>').join('');
       const ok = ready();
-      $('#pay-note').textContent = ok ? (method === 'paypal' ? 'PayPal donations are in US dollars ($).' : 'Card and UPI donations are in Indian rupees (₹).')
-        : (method === 'paypal' ? 'PayPal donations are being set up. Please check back soon.' : 'Card and UPI donations are being set up. Please check back soon.');
+      $('#pay-note').textContent = (method === 'paypal' ? 'PayPal donations are in US dollars ($).' : 'Card and UPI donations are in Indian rupees (₹).') + ' Minimum donation: ' + minTxt() + '.' +
+        (ok ? '' : ' This way of donating is being set up. Please check back soon.');
       go.hidden = method === 'paypal' || !ok; pp.hidden = !(method === 'paypal' && ok);
       $('#pay-secure').textContent = method === 'paypal' ? '🔒 Secure payment by PayPal. Your PayPal or card details go straight to PayPal and are never seen or stored by Holomatrix.'
         : '🔒 Secure payment by Razorpay. Your card or UPI details go straight to Razorpay and are never seen or stored by Holomatrix.';
@@ -69,7 +70,7 @@
       chk.querySelector('#pay-again').onclick = build; scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    /* ---- PayPal (the official PayPal button; the minimum is only checked when it is pressed) ---- */
+    /* ---- PayPal (the official PayPal button; the minimum is checked when it is pressed) ---- */
     async function mountPaypal() {
       if (ppDone) return; ppDone = true;
       try { await needPp(); } catch (e) { ppDone = false; return showErr('PayPal could not load. Please check your connection and try again.'); }
