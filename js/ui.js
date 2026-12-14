@@ -96,7 +96,7 @@
     els.forEach(el => io.observe(el));
   };
 
-  /* ---------- Curtain page transitions ---------- */
+  /* ---------- Curtain page transitions (quick: about 0.5 s to cover, 0.5 s to open) ---------- */
   function buildCurtain() {
     const v = document.createElement('div');
     v.id = 'vt'; v.setAttribute('aria-hidden', 'true');
@@ -113,9 +113,9 @@
     setTimeout(() => {
       root.classList.add('vt-out');
       root.classList.remove('vt-in');
-      setTimeout(ready, 450);
-      setTimeout(() => root.classList.remove('vt-out'), 1100);
-    }, 650);
+      setTimeout(ready, 200);
+      setTimeout(() => root.classList.remove('vt-out'), 750);
+    }, 150);
   }
 
   /* After the brain intro: strips rise over the white screen, then lift away to show the page */
@@ -134,16 +134,20 @@
     if (reduce) { location.href = url; return; }
     try { sessionStorage.setItem('holo-vt', '1'); } catch (e) {}
     root.classList.add('vt-cover');
-    setTimeout(() => { location.href = url; }, 800);
+    setTimeout(() => { location.href = url; }, 500);
   };
 
+  /* Links inside Holomatrix: same tab (with the curtain). Links to other websites: a new tab. */
   document.addEventListener('click', e => {
     const a = e.target.closest && e.target.closest('a[href]');
     if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     if (a.target === '_blank' || a.hasAttribute('download')) return;
     let u;
     try { u = new URL(a.href, location.href); } catch (err) { return; }
-    if (u.origin !== location.origin) return;
+    if (u.origin !== location.origin) {
+      if (/^https?:$/.test(u.protocol)) { e.preventDefault(); window.open(a.href, '_blank', 'noopener,noreferrer'); }
+      return;
+    }
     if (u.pathname === location.pathname && u.search === location.search) {
       if (!u.hash) { e.preventDefault(); scrollTo({ top: 0, behavior: 'smooth' }); }
       return; // hash links scroll normally
