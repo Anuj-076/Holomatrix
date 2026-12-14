@@ -38,6 +38,7 @@ export default {
 function health(env) {
   const o = {};
   ['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'BREVO_API_KEY', 'BREVO_SENDER_EMAIL', 'MAILJET_API_KEY', 'MAILJET_SECRET_KEY', 'RESEND_API_KEY', 'SITE_URL', 'GEMINI_API_KEY', 'GROQ_API_KEY', 'OPENROUTER_API_KEY',
+    'REQUESTY_API_KEY', 'COHERE_API_KEY', 'AIHUBMIX_API_KEY',
     'RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET', 'PAYPAL_CLIENT_ID', 'PAYPAL_CLIENT_SECRET', 'PAYPAL_WEBHOOK_ID'].forEach(n => { o[n] = !!env[n]; });
   o.AI_binding = !!env.AI; o.PAYPAL_ENV = env.PAYPAL_ENV || 'sandbox';
   return json(o);
@@ -298,7 +299,7 @@ async function ppWebhook(env, req, raw) {
   return json({ ok: true });
 }
 
-/* ======================= AI support (Gemini, Groq, OpenRouter, Cloudflare) ======================= */
+/* ======================= AI support (Gemini, Groq, OpenRouter, Cloudflare + backups: Requesty, Cohere, AIHubMix) ======================= */
 const OFF_TOPIC = 'I can only help with questions about Holomatrix and its website. Please ask me about Holomatrix, for example what it does, how to sign up, how to post a request as a client, or how to contact the team.';
 
 const GUIDE = `You are "Holomatrix AI Support", the helper inside the Holomatrix website.
@@ -333,6 +334,8 @@ async function knowledge(env) {
 const timeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 const list = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
 const DEF = { gemini: 'gemini-3.1-flash-lite,gemini-3.5-flash-lite', groq: 'llama-3.3-70b-versatile,llama-3.1-8b-instant', openrouter: 'openrouter/free,openai/gpt-oss-120b:free', cf: '@cf/meta/llama-3.2-3b-instruct,@cf/meta/llama-3.1-8b-instruct-fp8' };
+/* backup providers (tried after the four above, in this order). Override with REQUESTY_MODEL / COHERE_MODEL / AIHUBMIX_MODEL in Cloudflare. */
+const DEF2 = { requesty: 'gemma-4-31b-it,nemotron-3.5-lightning-30b-a3b,nemotron-3-ultra-550b-a55b', cohere: 'command-a-03-2025,command-r7b-12-2024,command-r-08-2024', aihubmix: 'gemma-4-31b-it-free,gpt-4.1-free,gemini-3-flash-preview-free' };
 
 async function gemini(env, model, sys, msgs) {
   const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
@@ -362,12 +365,20 @@ function groups(env, sys, msgs) {
   if (env.AI) add('Cloudflare', env.CF_AI_MODEL || DEF.cf, m => cfAi(env, m, sys, msgs));
   return G;
 }
+function backups(env, sys, msgs) {
+  const B = [], add = (prov, models, fn) => list(models).forEach(m => B.push({ prov, model: m, run: () => fn(m) }));
+  if (env.REQUESTY_API_KEY) add('Requesty', env.REQUESTY_MODEL || DEF2.requesty, m => compat('https://router.requesty.ai/v1', env.REQUESTY_API_KEY, m, sys, msgs, { 'HTTP-Referer': env.SITE_URL || '', 'X-Title': 'Holomatrix' }));
+  if (env.COHERE_API_KEY) add('Cohere', env.COHERE_MODEL || DEF2.cohere, m => compat('https://api.cohere.com/compatibility/v1', env.COHERE_API_KEY, m, sys, msgs));
+  if (env.AIHUBMIX_API_KEY) add('AIHubMix', env.AIHUBMIX_MODEL || DEF2.aihubmix, m => compat('https://aihubmix.com/v1', env.AIHUBMIX_API_KEY, m, sys, msgs));
+  return B;
+}
 async function runProviders(env, sys, msgs) {
   const G = groups(env, sys, msgs);
   for (let i = G.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [G[i], G[j]] = [G[j], G[i]]; }
+  const all = G.flat().concat(backups(env, sys, msgs));
   const errs = [], t0 = Date.now();
-  if (!G.length) return { errs: ['No AI keys are set'] };
-  for (const a of G.flat()) {
+  if (!all.length) return { errs: ['No AI keys are set'] };
+  for (const a of all) {
     if (Date.now() - t0 > 26000) break;
     try { const t = await timeout(a.run(), 9000); if (t && String(t).trim()) return { text: String(t).trim(), via: a.prov + ':' + a.model }; errs.push(a.prov + ' ' + a.model + ': empty reply'); }
     catch (e) { errs.push(a.prov + ' ' + a.model + ': ' + String(e.message).slice(0, 140)); }
@@ -405,11 +416,12 @@ async function aiTest(req, env) {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return json({ error: 'SUPABASE_URL or SUPABASE_ANON_KEY is missing in the Worker. Open /api/health.' }, 500);
   const a = await authUser(req, env, 'edit_site_content'); if (a.err) return a.err;
-  const all = groups(env, 'Reply with the single word OK.', [{ role: 'user', content: 'ping' }]).flat();
+  const sys = 'Reply with the single word OK.', ping = [{ role: 'user', content: 'ping' }];
+  const all = groups(env, sys, ping).flat().concat(backups(env, sys, ping));
   const results = await Promise.all(all.map(async x => {
     const t = Date.now();
     try { const r = await timeout(x.run(), 12000); return { provider: x.prov, model: x.model, ok: !!(r && String(r).trim()), ms: Date.now() - t, sample: String(r || '').slice(0, 30) }; }
     catch (e) { return { provider: x.prov, model: x.model, ok: false, ms: Date.now() - t, error: String(e.message).slice(0, 200) }; }
   }));
-  return json({ results, missing: ['GEMINI_API_KEY', 'GROQ_API_KEY', 'OPENROUTER_API_KEY'].filter(k => !env[k]), cloudflare: !!env.AI });
+  return json({ results, missing: ['GEMINI_API_KEY', 'GROQ_API_KEY', 'OPENROUTER_API_KEY', 'REQUESTY_API_KEY', 'COHERE_API_KEY', 'AIHUBMIX_API_KEY'].filter(k => !env[k]), cloudflare: !!env.AI });
 }
