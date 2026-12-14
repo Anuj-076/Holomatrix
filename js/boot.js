@@ -4,7 +4,7 @@
   d.classList.add('js');
 
   /* Never let the page be zoomed out or pushed sideways on phones.
-     Quick page curtain (about 0.5 s to cover, 0.5 s to open). Hero title fades in without any blur. Scroll-reveal text a bit brighter.
+     Quick page curtain (about 0.5 s to cover 0.5 s to open). Hero title fades in without any blur. Scroll-reveal text a bit brighter.
      Highlight colours: --hl (cyan, text) and --ul (royal blue, underlines/arrows/lines).
      Thin, quiet scrollbars everywhere. */
   try {
