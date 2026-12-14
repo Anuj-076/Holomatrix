@@ -4,7 +4,7 @@
   d.classList.add('js');
 
   /* Never let the page be zoomed out or pushed sideways on phones.
-     Page-transition strips overlap, so no thin white seam shows on any screen.
+     Quick page curtain (about 0.5 s to cover, 0.5 s to open). Hero title fades in without any blur. Scroll-reveal text a bit brighter.
      Highlight colours: --hl (cyan, text) and --ul (royal blue, underlines/arrows/lines).
      Thin, quiet scrollbars everywhere. */
   try {
@@ -18,7 +18,16 @@
       '::-webkit-scrollbar-thumb{background:rgba(130,150,190,.5);border-radius:6px}::-webkit-scrollbar-thumb:hover{background:rgba(130,150,190,.85)}' +
       '#vt{overflow:hidden}' +
       '#vt .vt-col{flex:0 0 calc(100% / 6 + 2px)!important;margin-right:-2px!important;box-shadow:none!important;border:0!important;backface-visibility:hidden;-webkit-backface-visibility:hidden}' +
-      'html.vt-cover:not(.vt-out) #vt .vt-col,html.vt-in:not(.vt-out) #vt .vt-col{transform:scaleY(1.03)!important}';
+      'html.vt-cover:not(.vt-out) #vt .vt-col,html.vt-in:not(.vt-out) #vt .vt-col{transform:scaleY(1.03)!important}' +
+      '#vt .vt-col{transition:transform .32s cubic-bezier(.76,0,.24,1)!important;transition-delay:calc(var(--i)*35ms)!important}' +
+      'html.vt-in:not(.vt-out) #vt .vt-col{transition:none!important}' +
+      '#vt .vt-logo{transition:opacity .25s .1s,transform .35s .1s cubic-bezier(.2,.8,.2,1)!important}' +
+      'html.vt-out #vt .vt-logo{transition:opacity .2s,transform .35s!important}' +
+      '.js .hero-title{filter:none!important;letter-spacing:-.045em!important;transform:translateY(16px)!important}' +
+      '.js .is-ready .hero-title{opacity:1;transform:none!important;transition:opacity .5s ease,transform .5s ease!important}' +
+      '.js .is-ready .hero-copy>*{transition:opacity .5s ease,transform .5s ease!important}' +
+      '.js .is-ready .hero-copy>:nth-child(n){transition-delay:.05s!important}' +
+      '.scrub .w:not(.on){opacity:.34!important}';
     document.head.appendChild(fx);
   } catch (e) {}
 
@@ -57,7 +66,7 @@
     });
   } catch (e) {}
 
-  /* ---- Page curtain (first visit and page changes). The long brain intro was removed: the home page opens straight away. ---- */
+  /* ---- Page curtain (first visit and page changes). The long brain intro is switched off here; its files stay in the repo for the future. ---- */
   try {
     var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var coming = sessionStorage.getItem('holo-vt');
