@@ -1,10 +1,11 @@
 /* Auto highlight + ↗ on links.
-   1) Important phrases → cyan, bold, royal-blue underline (once per phrase per block). Skipped while editing.
+   1) Important phrases → cyan and bold (no underline, so they never look like links; once per phrase per block). Skipped while editing.
    2) Every text link (also those that stay inside the site) gets the ↗ link style.
       Not on: "Learn more", the top menu, buttons, pills, tabs, cards, tiles, icon-only links. */
 (function () {
   'use strict';
   if (!document.querySelector('link[href="/css/holo3.css"]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/css/holo3.css'; document.head.appendChild(l); }   // the styles for highlights and ↗
+  if (!document.getElementById('ahl-css')) { const s = document.createElement('style'); s.id = 'ahl-css'; s.textContent = '.ahl{color:var(--hl);font-weight:700}'; document.head.appendChild(s); }
 
   const KEYS = ['real research', 'research integrity', 'scientific integrity', 'intellectual honesty', 'methodological rigour', 'interdisciplinary', 'independent thinkers',
     'publication support', 'manuscript development', 'literature review', 'scientific writing', 'self-reinforcing', 'cannot guarantee', 'does not guarantee', 'no single fee',
@@ -31,7 +32,7 @@
         used.add(key); did = true;
         const start = m.index + m[1].length;
         frag.append(text.slice(last, start));
-        const sp = document.createElement('span'); sp.className = 'hlu ahl'; sp.textContent = m[2]; frag.append(sp);
+        const sp = document.createElement('span'); sp.className = 'ahl'; sp.textContent = m[2]; frag.append(sp);
         last = start + m[2].length; rx.lastIndex = last;
       }
       if (did) { frag.append(text.slice(last)); node.replaceWith(frag); }
