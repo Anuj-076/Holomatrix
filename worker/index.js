@@ -307,10 +307,10 @@ const MODELS = {
   gemini:     'gemini-3.1-flash-lite,gemini-3.5-flash-lite',
   groq:       'openai/gpt-oss-20b,openai/gpt-oss-120b',
   openrouter: 'openrouter/free,nvidia/nemotron-3-ultra-550b-a55b:free',
-  cloudflare: '@cf/google/gemma-4-26b-a4b-it,@cf/zai-org/glm-4.7-flash,@cf/meta/llama-3.2-3b-instruct',
+  cloudflare: '@cf/google/gemma-4-26b-a4b-it,@cf/meta/llama-3.3-70b-instruct-fp8-fast,@cf/meta/llama-3.2-3b-instruct',
   requesty:   'google/gemma-4-31b-it,nvidia/nemotron-3-nano-30b-a3b,nvidia/nemotron-3.5-lightning-30b-a3b,nvidia/nemotron-3-super-120b-a12b',
   cohere:     'command-a-plus-05-2026,command-a-03-2025,command-r7b-12-2024',
-  aihubmix:   'glm-4.7-flash-free,gemma-4-31b-it-free,xiaomi-mimo-v2.6-pro-free,nemotron-3-ultra-550b-a55b-free'
+  aihubmix:   'gemma-4-31b-it-free,xiaomi-mimo-v2.6-pro-free,nemotron-3-ultra-550b-a55b-free'
 };
 
 const OFF_TOPIC = 'I can only help with questions about Holomatrix and its website. Please ask me about Holomatrix, for example what it does, how to sign up, how to post a request as a client, or how to contact the team.';
@@ -422,16 +422,22 @@ async function aiChat(req, env) {
   return json({ reply: text, via: out.via });
 }
 
+/* The test checks every model. Providers run side by side, but the models of ONE provider run one after another,
+   so free-plan limits ("concurrent requests", "5 per minute") do not show up as false errors. It can take up to about a minute. */
 async function aiTest(req, env) {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return json({ error: 'SUPABASE_URL or SUPABASE_ANON_KEY is missing in the Worker. Open /api/health.' }, 500);
   const a = await authUser(req, env, 'edit_site_content'); if (a.err) return a.err;
   const sys = 'Reply with the single word OK.', ping = [{ role: 'user', content: 'ping' }];
   const all = groups(env, sys, ping).flat().concat(backups(env, sys, ping));
-  const results = await Promise.all(all.map(async x => {
+  const byProv = {};
+  all.forEach(x => { (byProv[x.prov] = byProv[x.prov] || []).push(x); });
+  const one = async x => {
     const t = Date.now();
-    try { const r = await timeout(x.run(), 12000); return { provider: x.prov, model: x.model, ok: !!(r && String(r).trim()), ms: Date.now() - t, sample: String(r || '').slice(0, 30) }; }
+    try { const r = await timeout(x.run(), 12000); return { provider: x.prov, model: x.model, ok: !!(r && String(r).trim()), ms: Date.now() - t, sample: String(r || '').slice(0, 30), error: (r && String(r).trim()) ? undefined : 'no reply' }; }
     catch (e) { return { provider: x.prov, model: x.model, ok: false, ms: Date.now() - t, error: String(e.message).slice(0, 200) }; }
-  }));
+  };
+  const parts = await Promise.all(Object.keys(byProv).map(async k => { const out = []; for (const x of byProv[k]) out.push(await one(x)); return out; }));
+  const results = parts.flat();
   return json({ results, missing: ['GEMINI_API_KEY', 'GROQ_API_KEY', 'OPENROUTER_API_KEY', 'REQUESTY_API_KEY', 'COHERE_API_KEY', 'AIHUBMIX_API_KEY'].filter(k => !env[k]), cloudflare: !!env.AI });
 }
