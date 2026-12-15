@@ -299,7 +299,20 @@ async function ppWebhook(env, req, raw) {
   return json({ ok: true });
 }
 
-/* ======================= AI support (Gemini, Groq, OpenRouter, Cloudflare + backups: Requesty, Cohere, AIHubMix) ======================= */
+/* ======================= AI support =======================
+   The four main providers are tried first (in random order); the three backups after them (Requesty, Cohere, AIHubMix).
+   ALL MODEL NAMES LIVE IN THE "MODELS" BLOCK BELOW. Nothing is read from Cloudflare variables.
+   Several names per provider, separated by commas: the first one that works answers. Checked against each provider's own docs in December 2026. */
+const MODELS = {
+  gemini:     'gemini-3.1-flash-lite,gemini-3.5-flash-lite',
+  groq:       'openai/gpt-oss-20b,openai/gpt-oss-120b',
+  openrouter: 'openrouter/free,nvidia/nemotron-3-ultra-550b-a55b:free',
+  cloudflare: '@cf/google/gemma-4-26b-a4b-it,@cf/zai-org/glm-4.7-flash,@cf/meta/llama-3.2-3b-instruct',
+  requesty:   'google/gemma-4-31b-it,nvidia/nemotron-3-nano-30b-a3b,nvidia/nemotron-3.5-lightning-30b-a3b,nvidia/nemotron-3-super-120b-a12b',
+  cohere:     'command-a-plus-05-2026,command-a-03-2025,command-r7b-12-2024',
+  aihubmix:   'glm-4.7-flash-free,gemma-4-31b-it-free,xiaomi-mimo-v2.6-pro-free,nemotron-3-ultra-550b-a55b-free'
+};
+
 const OFF_TOPIC = 'I can only help with questions about Holomatrix and its website. Please ask me about Holomatrix, for example what it does, how to sign up, how to post a request as a client, or how to contact the team.';
 
 const GUIDE = `You are "Holomatrix AI Support", the helper inside the Holomatrix website.
@@ -333,9 +346,6 @@ async function knowledge(env) {
 
 const timeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 const list = v => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
-const DEF = { gemini: 'gemini-3.1-flash-lite,gemini-3.5-flash-lite', groq: 'llama-3.3-70b-versatile,llama-3.1-8b-instant', openrouter: 'openrouter/free,openai/gpt-oss-120b:free', cf: '@cf/meta/llama-3.2-3b-instruct,@cf/meta/llama-3.1-8b-instruct-fp8' };
-/* backup providers (tried after the four above, in this order). Override with REQUESTY_MODEL / COHERE_MODEL / AIHUBMIX_MODEL in Cloudflare. */
-const DEF2 = { requesty: 'gemma-4-31b-it,nemotron-3.5-lightning-30b-a3b,nemotron-3-ultra-550b-a55b', cohere: 'command-a-03-2025,command-r7b-12-2024,command-r-08-2024', aihubmix: 'gemma-4-31b-it-free,gpt-4.1-free,gemini-3-flash-preview-free' };
 
 async function gemini(env, model, sys, msgs) {
   const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
@@ -359,17 +369,17 @@ async function cfAi(env, model, sys, msgs) {
 }
 function groups(env, sys, msgs) {
   const G = [], add = (prov, models, fn) => G.push(list(models).map(m => ({ prov, model: m, run: () => fn(m) })));
-  if (env.GEMINI_API_KEY) add('Gemini', env.GEMINI_MODEL || DEF.gemini, m => gemini(env, m, sys, msgs));
-  if (env.GROQ_API_KEY) add('Groq', env.GROQ_MODEL || DEF.groq, m => compat('https://api.groq.com/openai/v1', env.GROQ_API_KEY, m, sys, msgs));
-  if (env.OPENROUTER_API_KEY) add('OpenRouter', env.OPENROUTER_MODEL || DEF.openrouter, m => compat('https://openrouter.ai/api/v1', env.OPENROUTER_API_KEY, m, sys, msgs, { 'HTTP-Referer': env.SITE_URL || '', 'X-Title': 'Holomatrix' }));
-  if (env.AI) add('Cloudflare', env.CF_AI_MODEL || DEF.cf, m => cfAi(env, m, sys, msgs));
+  if (env.GEMINI_API_KEY) add('Gemini', MODELS.gemini, m => gemini(env, m, sys, msgs));
+  if (env.GROQ_API_KEY) add('Groq', MODELS.groq, m => compat('https://api.groq.com/openai/v1', env.GROQ_API_KEY, m, sys, msgs));
+  if (env.OPENROUTER_API_KEY) add('OpenRouter', MODELS.openrouter, m => compat('https://openrouter.ai/api/v1', env.OPENROUTER_API_KEY, m, sys, msgs, { 'HTTP-Referer': env.SITE_URL || '', 'X-Title': 'Holomatrix' }));
+  if (env.AI) add('Cloudflare', MODELS.cloudflare, m => cfAi(env, m, sys, msgs));
   return G;
 }
 function backups(env, sys, msgs) {
   const B = [], add = (prov, models, fn) => list(models).forEach(m => B.push({ prov, model: m, run: () => fn(m) }));
-  if (env.REQUESTY_API_KEY) add('Requesty', env.REQUESTY_MODEL || DEF2.requesty, m => compat('https://router.requesty.ai/v1', env.REQUESTY_API_KEY, m, sys, msgs, { 'HTTP-Referer': env.SITE_URL || '', 'X-Title': 'Holomatrix' }));
-  if (env.COHERE_API_KEY) add('Cohere', env.COHERE_MODEL || DEF2.cohere, m => compat('https://api.cohere.com/compatibility/v1', env.COHERE_API_KEY, m, sys, msgs));
-  if (env.AIHUBMIX_API_KEY) add('AIHubMix', env.AIHUBMIX_MODEL || DEF2.aihubmix, m => compat('https://aihubmix.com/v1', env.AIHUBMIX_API_KEY, m, sys, msgs));
+  if (env.REQUESTY_API_KEY) add('Requesty', MODELS.requesty, m => compat('https://router.requesty.ai/v1', env.REQUESTY_API_KEY, m, sys, msgs, { 'HTTP-Referer': env.SITE_URL || '', 'X-Title': 'Holomatrix' }));
+  if (env.COHERE_API_KEY) add('Cohere', MODELS.cohere, m => compat('https://api.cohere.com/compatibility/v1', env.COHERE_API_KEY, m, sys, msgs));
+  if (env.AIHUBMIX_API_KEY) add('AIHubMix', MODELS.aihubmix, m => compat('https://aihubmix.com/v1', env.AIHUBMIX_API_KEY, m, sys, msgs));
   return B;
 }
 async function runProviders(env, sys, msgs) {
