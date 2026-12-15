@@ -4,7 +4,7 @@
   const btn = document.getElementById('aitest'), out = document.getElementById('aitest-out');
   if (!btn) return;
   btn.onclick = async () => {
-    btn.disabled = true; out.innerHTML = '<p class="hint">Testing every provider… up to 15 seconds.</p>';
+    btn.disabled = true; out.innerHTML = '<p class="hint">Testing every model, one after another… this can take up to a minute.</p>';
     try {
       const s = await Auth.session();
       const r = await fetch('/api/ai-test', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (s ? s.access_token : '') }, body: '{}' });
