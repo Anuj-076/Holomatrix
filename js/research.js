@@ -1,5 +1,5 @@
-/* Research: two tabs. /research/areas = Areas of Research (picture boxes), /research/publications = all published researches (free for everyone).
-   Old addresses (/research/all, /research/physics, /research/astronomy) open Publications. */
+/* Research: two tabs. /research/areas = Areas of Research (picture boxes), /research/publications = all published research (free for everyone).
+   A paper opens at /research/publications/<tag>/<title>. Old addresses (/research/all, /research/physics, /research/astronomy) open Publications. */
 (function () {
   'use strict';
   const C = HoloCommon, esc = UI.esc, grid = document.getElementById('list'), areas = document.getElementById('areas');
@@ -12,7 +12,7 @@
   function draw() {
     if (!loaded) { grid.innerHTML = '<div class="empty">Loading…</div>'; return; }
     grid.innerHTML = all.map(a =>
-      '<a class="nc reveal" href="/research/' + a.category + '/' + (a.slug || a.id) + '"><div class="nc-img">' + (a.cover_url ? '<img src="' + esc(a.cover_url) + '" alt="" loading="lazy">' : '🔬') + '</div>' +
+      '<a class="nc reveal" href="/research/publications/' + a.category + '/' + (a.slug || a.id) + '"><div class="nc-img">' + (a.cover_url ? '<img src="' + esc(a.cover_url) + '" alt="" loading="lazy">' : '🔬') + '</div>' +
       '<div class="nc-b"><h3>' + esc(a.title) + '</h3>' + (a.summary ? '<p>' + esc(a.summary) + '</p>' : '') +
       '<small>' + C.date(a.created_at) + (a.authors ? ' · ' + esc(a.authors) : '') + '</small></div></a>').join('') || '<div class="empty">No publications here yet.</div>';
     UI.observe(grid);
