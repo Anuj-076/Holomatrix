@@ -1,11 +1,11 @@
-/* Read an article or research: /news/physics/title-abc123 and /research/physics/title-abc123 (both free) */
+/* Read an article or a research paper: /news/physics/title-abc123 and /research/publications/physics/title-abc123 (both free) */
 (function () {
   'use strict';
   const C = HoloCommon, esc = UI.esc, box = document.getElementById('read');
   const seg = location.pathname.split('/').filter(Boolean);
-  const type = seg[0] === 'research' ? 'research' : 'news', key = decodeURIComponent(seg[2] || '');
+  const type = seg[0] === 'research' ? 'research' : 'news', key = decodeURIComponent((type === 'research' && seg[1] === 'publications' ? seg[3] : seg[2]) || '');
   const isId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key);
-  const back = '/' + type + '/all';
+  const back = type === 'research' ? '/research/publications' : '/news/all';
   const notFound = () => { box.innerHTML = '<div class="box"><h3>Not found</h3><p>This page doesn\'t exist or isn\'t published.</p><a class="btn btn-primary btn-sm" href="' + back + '">Back</a></div>'; };
   const find = t => sb.from(t).select('*').eq(isId ? 'id' : 'slug', key).maybeSingle();
 
@@ -19,7 +19,7 @@
     if (!data || !data.length) return;
     const sec = document.createElement('section'); sec.className = 'ar-rel';
     sec.innerHTML = '<h3>More in ' + (type === 'research' ? 'Publications' : esc(C.catLabel(C.NEWS_CATS, row.category))) + '</h3><div class="ar-rel-g">' + data.map(x =>
-      '<a class="nc" href="/' + type + '/' + esc(x.category) + '/' + esc(x.slug || x.id) + '"><div class="nc-img">' + (x.cover_url && /^https:\/\//.test(x.cover_url) ? '<img src="' + esc(x.cover_url) + '" alt="" loading="lazy">' : (type === 'news' ? '📰' : '🔬')) + '</div><div class="nc-b"><h3>' + esc(x.title) + '</h3><small>' + C.date(x.created_at) + (x.read_min ? ' · ' + x.read_min + ' min read' : '') + '</small></div></a>').join('') + '</div>';
+      '<a class="nc" href="' + (type === 'research' ? '/research/publications/' : '/news/') + esc(x.category) + '/' + esc(x.slug || x.id) + '"><div class="nc-img">' + (x.cover_url && /^https:\/\//.test(x.cover_url) ? '<img src="' + esc(x.cover_url) + '" alt="" loading="lazy">' : (type === 'news' ? '📰' : '🔬')) + '</div><div class="nc-b"><h3>' + esc(x.title) + '</h3><small>' + C.date(x.created_at) + (x.read_min ? ' · ' + x.read_min + ' min read' : '') + '</small></div></a>').join('') + '</div>';
     box.appendChild(sec);
   }
 
