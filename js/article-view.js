@@ -19,13 +19,13 @@
   function html(a) {
     inject();
     const C = HoloCommon, R = HoloRich, isR = a.type === 'research';
-    const lists = isR ? C.RES_CATS : C.NEWS_CATS, base = '/' + (isR ? 'research' : 'news') + '/' + esc(a.category), label = esc(C.catLabel(lists, a.category));
+    const lists = isR ? C.RES_CATS : C.NEWS_CATS, base = isR ? '/research/publications' : '/news/' + esc(a.category), label = isR ? 'Publications' : esc(C.catLabel(lists, a.category));
     const has = Array.isArray(a.blocks) && a.blocks.length;
     const out = has ? R.render(a.blocks) : { html: C.paras(a.legacy), tocHtml: '' };
     const files = (a.files || []).filter(f => f && /^https:\/\//.test(f.url || ''));
     return '<article class="ar">' +
       '<a class="ar-back" href="' + base + '">← ' + label + '</a>' +
-      '<div class="ar-tags"><a class="ar-tag c-' + esc(a.category) + '" href="' + base + '">' + label + '</a></div>' +
+      (isR ? '' : '<div class="ar-tags"><a class="ar-tag c-' + esc(a.category) + '" href="' + base + '">' + label + '</a></div>') +
       '<h1 class="ar-title">' + esc(a.title) + '</h1>' +
       (a.summary ? '<p class="ar-lead">' + esc(a.summary) + '</p>' : '') +
       '<div class="ar-meta"><span>🗓 ' + C.date(a.date) + '</span>' + (a.author ? '<span>✍️ ' + esc(a.author) + '</span>' : '') + (a.read_min ? '<span>⏱ ' + a.read_min + ' min read</span>' : '') + '</div>' +
