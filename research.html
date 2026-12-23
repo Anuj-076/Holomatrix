@@ -16,11 +16,14 @@
   <style>
     #areas[hidden], #list[hidden] { display: none; }
     /* Areas of Research: 3 boxes on top, 2 below (one column on phones). Each box is an image slot; the picture already carries its title. */
-    .ar-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 22px; }
+    .ar-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 22px; align-items: start; }
     .ar-tile { grid-column: span 2; aspect-ratio: 6 / 5; border-radius: 22px; border: 1px solid var(--border); background: var(--surface-2); display: grid; place-items: center; font-size: 2.4rem; color: var(--muted); }
     .ar-tile:nth-child(n+4) { grid-column: span 3; aspect-ratio: 3 / 2; }
     @media (max-width: 900px) { .ar-grid { grid-template-columns: repeat(2, 1fr); } .ar-tile, .ar-tile:nth-child(n+4) { grid-column: span 1; aspect-ratio: 4 / 3; } .ar-tile:nth-child(5) { grid-column: span 2; } }
     @media (max-width: 560px) { .ar-grid { grid-template-columns: 1fr; gap: 16px; } .ar-tile, .ar-tile:nth-child(n+4), .ar-tile:nth-child(5) { grid-column: span 1; } }
+    /* once a picture is in, the box takes the picture's own shape, so nothing is cut off */
+    .ar-grid .ar-tile.has-img { aspect-ratio: auto; display: block; }
+    .ar-grid .ar-tile.has-img > img { display: block; width: 100%; height: auto; object-fit: contain; }
   </style>
 </head>
 <body>
