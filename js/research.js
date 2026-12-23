@@ -13,7 +13,7 @@
     if (!loaded) { grid.innerHTML = '<div class="empty">Loading…</div>'; return; }
     grid.innerHTML = all.map(a =>
       '<a class="nc reveal" href="/research/' + a.category + '/' + (a.slug || a.id) + '"><div class="nc-img">' + (a.cover_url ? '<img src="' + esc(a.cover_url) + '" alt="" loading="lazy">' : '🔬') + '</div>' +
-      '<div class="nc-b"><span class="badge">' + esc(C.catLabel(C.RES_CATS, a.category)) + '</span><h3>' + esc(a.title) + '</h3>' + (a.summary ? '<p>' + esc(a.summary) + '</p>' : '') +
+      '<div class="nc-b"><h3>' + esc(a.title) + '</h3>' + (a.summary ? '<p>' + esc(a.summary) + '</p>' : '') +
       '<small>' + C.date(a.created_at) + (a.authors ? ' · ' + esc(a.authors) : '') + '</small></div></a>').join('') || '<div class="empty">No publications here yet.</div>';
     UI.observe(grid);
   }
