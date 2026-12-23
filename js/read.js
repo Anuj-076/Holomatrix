@@ -18,7 +18,7 @@
     const { data } = await sb.from(table).select('id,slug,title,category,cover_url,created_at,read_min').eq('published', true).eq('category', row.category).neq('id', row.id).order('created_at', { ascending: false }).limit(3);
     if (!data || !data.length) return;
     const sec = document.createElement('section'); sec.className = 'ar-rel';
-    sec.innerHTML = '<h3>More in ' + esc(C.catLabel(type === 'research' ? C.RES_CATS : C.NEWS_CATS, row.category)) + '</h3><div class="ar-rel-g">' + data.map(x =>
+    sec.innerHTML = '<h3>More in ' + (type === 'research' ? 'Publications' : esc(C.catLabel(C.NEWS_CATS, row.category))) + '</h3><div class="ar-rel-g">' + data.map(x =>
       '<a class="nc" href="/' + type + '/' + esc(x.category) + '/' + esc(x.slug || x.id) + '"><div class="nc-img">' + (x.cover_url && /^https:\/\//.test(x.cover_url) ? '<img src="' + esc(x.cover_url) + '" alt="" loading="lazy">' : (type === 'news' ? '📰' : '🔬')) + '</div><div class="nc-b"><h3>' + esc(x.title) + '</h3><small>' + C.date(x.created_at) + (x.read_min ? ' · ' + x.read_min + ' min read' : '') + '</small></div></a>').join('') + '</div>';
     box.appendChild(sec);
   }
