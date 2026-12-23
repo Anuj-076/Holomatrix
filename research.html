@@ -13,6 +13,15 @@
   <link rel="stylesheet" href="/css/theme.css">
   <link rel="stylesheet" href="/css/header.css">
   <link rel="stylesheet" href="/css/site-pages.css">
+  <style>
+    #areas[hidden], #list[hidden] { display: none; }
+    /* Areas of Research: 3 boxes on top, 2 below (one column on phones). Each box is an image slot; the picture already carries its title. */
+    .ar-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 22px; }
+    .ar-tile { grid-column: span 2; aspect-ratio: 6 / 5; border-radius: 22px; border: 1px solid var(--border); background: var(--surface-2); display: grid; place-items: center; font-size: 2.4rem; color: var(--muted); }
+    .ar-tile:nth-child(n+4) { grid-column: span 3; aspect-ratio: 3 / 2; }
+    @media (max-width: 900px) { .ar-grid { grid-template-columns: repeat(2, 1fr); } .ar-tile, .ar-tile:nth-child(n+4) { grid-column: span 1; aspect-ratio: 4 / 3; } .ar-tile:nth-child(5) { grid-column: span 2; } }
+    @media (max-width: 560px) { .ar-grid { grid-template-columns: 1fr; gap: 16px; } .ar-tile, .ar-tile:nth-child(n+4), .ar-tile:nth-child(5) { grid-column: span 1; } }
+  </style>
 </head>
 <body>
   <div id="site-header"></div>
@@ -21,7 +30,16 @@
     <p class="pg-sub" data-t="research.sub" data-multiline data-ph="Short intro (optional)"></p>
     <div id="gate"></div>
     <div class="cat-tabs" id="tabs"></div>
-    <div class="grid-cards" id="list"></div>
+    <div id="areas" hidden>
+      <div class="ar-grid">
+        <div class="ar-tile img-slot reveal" data-img="research.area1" data-alt="Quantum Information Science"><span>📷</span></div>
+        <div class="ar-tile img-slot reveal" data-img="research.area2" data-alt="Cosmology and Astrophysics"><span>📷</span></div>
+        <div class="ar-tile img-slot reveal" data-img="research.area3" data-alt="Theoretical High Energy Physics"><span>📷</span></div>
+        <div class="ar-tile img-slot reveal" data-img="research.area4" data-alt="Quantum Gravity"><span>📷</span></div>
+        <div class="ar-tile img-slot reveal" data-img="research.area5" data-alt="Philosophy of Physics"><span>📷</span></div>
+      </div>
+    </div>
+    <div class="grid-cards" id="list" hidden></div>
   </div></main>
   <div id="site-footer"></div>
 
