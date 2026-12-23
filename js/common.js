@@ -4,7 +4,7 @@
   const C = {};
 
   C.NEWS_CATS = [['all', 'All articles'], ['physics', 'Physics'], ['astronomy', 'Astronomy'], ['holomatrix', 'Holomatrix'], ['other', 'Other']];
-  C.RES_CATS = [['all', 'All researches'], ['physics', 'Physics'], ['astronomy', 'Astronomy']];
+  C.RES_CATS = [['all', 'All'], ['physics', 'Physics'], ['astronomy', 'Astronomy'], ['other', 'Other']];
   C.FIELDS = [['physics', 'Physics'], ['astronomy', 'Astronomy'], ['other', 'Other']];
   C.HELP_TYPES = [['tutoring', 'Tutoring / teaching'], ['research', 'Research guidance'], ['project', 'Project help'], ['review', 'Paper / report review'], ['tech', 'Technical / software help'], ['advice', 'Consultation / advice'], ['mentor', 'Mentorship'], ['other', 'Other']];
   C.URGENCY = [['flexible', 'Flexible'], ['month', 'Within a month'], ['week', 'Within a week'], ['urgent', 'Urgent (1–2 days)']];
@@ -41,8 +41,9 @@
       if (isSub(o.href)) o.href = '/contribute/donate';
       if (Array.isArray(i.children)) o.children = i.children.filter(k => !(k && isSub(k.href))).map(k => { if (!k) return k; const c = Object.assign({}, k, { href: fixHref(k.href) }); delete c.premium; return c; });
       if (i.id === 'funds') { if (i.label === 'Funds') o.label = 'Contribute'; if (!(o.children || []).length) o.children = [DONATE]; }
-      if (i.id === 'research' && i.label === 'Researches') o.label = 'Research';
-      if (i.id === 'research' && (/^\/research\/all\/?$/.test(o.href) || (o.children || []).some(k => k && /^\/research\/(all|physics|astronomy)\/?$/.test(k.href || '')))) { o.href = '/research/areas'; o.children = RESEARCH_KIDS; }
+      const isRes = i.id === 'research' || /^\/research(\/|$)/.test(o.href || '') || (o.children || []).some(k => k && /^\/research(\/|$)/.test(k.href || ''));
+      if (isRes && i.label === 'Researches') o.label = 'Research';
+      if (isRes && (/^\/research\/(all)?\/?$/.test(o.href) || (o.children || []).some(k => k && /^\/research\/(all|physics|astronomy|other)\/?$/.test(k.href || '')))) { o.href = '/research/areas'; o.children = RESEARCH_KIDS; }
       if (i.id === 'about' && i.label === 'About us') o.label = 'About';
       if (i.id === 'contact' && !(o.children || []).some(k => k && /\/contact\/jobs/.test(k.href || ''))) o.children = (o.children || []).concat([JOBS]);
       return o;
