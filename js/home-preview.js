@@ -1,10 +1,10 @@
-/* Home page: the 3 latest news and the 3 latest researches (both free to read). Only title + thumbnail are shown. */
+/* Home page: the 3 latest news and the 3 latest research papers (both free to read). Only title + thumbnail are shown. */
 (function () {
   'use strict';
   const C = HoloCommon, e = UI.esc, $ = id => document.getElementById(id);
 
   const thumb = (u, ico) => (u && /^https:\/\//.test(u) ? '<img src="' + e(u) + '" alt="" loading="lazy">' : ico);
-  const card = (x, type) => '<a class="nc reveal" href="/' + type + '/' + e(x.category) + '/' + e(x.slug || x.id) + '"><div class="nc-img">' + thumb(x.cover_url, type === 'news' ? '📰' : '🔬') + '</div>' +
+  const card = (x, type) => '<a class="nc reveal" href="' + (type === 'research' ? '/research/publications/' : '/news/') + e(x.category) + '/' + e(x.slug || x.id) + '"><div class="nc-img">' + thumb(x.cover_url, type === 'news' ? '📰' : '🔬') + '</div>' +
     '<div class="nc-b">' + (type === 'news' ? '<span class="badge">' + e(C.catLabel(C.NEWS_CATS, x.category)) + '</span>' : '') + '<h3>' + e(x.title) + '</h3><small>' + C.date(x.created_at) + '</small></div></a>';
 
   function mount(boxId, secId, list, type) {
