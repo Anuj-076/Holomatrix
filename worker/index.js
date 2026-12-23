@@ -8,6 +8,7 @@ const PAGES = [
   [/^\/landing\/?$/, '/'],
   [/^\/signup\/?$/, '/login'],
   [/^\/tabs\/?$/, '/tabs'],
+  [/^\/research\/publications\/[^/]+\/[^/]+\/?$/, '/read'],       // a paper: /research/publications/<tag>/<title>
   [/^\/(news|research)\/[^/]+\/[^/]+\/?$/, '/read'],
   [/^\/(news|research)(\/[^/]+)?\/?$/, m => '/' + m[1]],
   [/^\/about(\/[^/]+)?\/?$/, '/about'],
@@ -27,6 +28,8 @@ export default {
     if (p.startsWith('/api/pay/')) return pay(req, env, p);
     if (p.startsWith('/api/')) return json({ error: 'Not found' }, 404);
     if (/^\/funds(\/|$)/.test(p)) return Response.redirect(url.origin + '/contribute' + p.slice(6) + url.search, 301);   // old links keep working
+    const oldPaper = p.match(/^\/research\/(physics|astronomy|other)\/([^/]+)\/?$/);   // old paper links keep working
+    if (oldPaper) return Response.redirect(url.origin + '/research/publications/' + oldPaper[1] + '/' + oldPaper[2] + url.search, 301);
     for (const [re, to] of PAGES) {
       const m = p.match(re);
       if (m) return env.ASSETS.fetch(new Request(new URL(typeof to === 'function' ? to(m) : to, url), req));
@@ -308,9 +311,9 @@ const MODELS = {
   groq:       'openai/gpt-oss-20b,openai/gpt-oss-120b',
   openrouter: 'openrouter/free,nvidia/nemotron-3-ultra-550b-a55b:free',
   cloudflare: '@cf/google/gemma-4-26b-a4b-it,@cf/meta/llama-3.3-70b-instruct-fp8-fast,@cf/meta/llama-3.2-3b-instruct',
-  requesty:   'google/gemma-4-31b-it,nvidia/nemotron-3-nano-30b-a3b,nvidia/nemotron-3.5-lightning-30b-a3b,nvidia/nemotron-3-super-120b-a12b',
+  requesty:   'google/gemma-4-31b-it,nvidia/nemotron-3.5-lightning-30b-a3b',
   cohere:     'command-a-plus-05-2026,command-a-03-2025,command-r7b-12-2024',
-  aihubmix:   'gemma-4-31b-it-free,xiaomi-mimo-v2.6-pro-free,nemotron-3-ultra-550b-a55b-free'
+  aihubmix:   'xiaomi-mimo-v2.6-pro-free,nemotron-3-ultra-550b-a55b-free,gemma-4-31b-it-free'
 };
 
 const OFF_TOPIC = 'I can only help with questions about Holomatrix and its website. Please ask me about Holomatrix, for example what it does, how to sign up, how to post a request as a client, or how to contact the team.';
