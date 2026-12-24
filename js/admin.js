@@ -135,7 +135,7 @@
       ['Members', '👥', can('manage_users') && (() => cnt('profiles'))],
       ['Open support chats', '💬', can('view_support') && (() => cnt('support_conversations', q => q.eq('status', 'open')))],
       ['Articles', '📰', can('manage_content') && (() => cnt('articles'))],
-      ['Researches', '🔬', can('manage_content') && (() => cnt('researches'))],
+      ['Research', '🔬', can('manage_content') && (() => cnt('researches'))],
       ['Client requests', '🧑‍💼', can('manage_clients') && (() => cnt('client_profiles'))],
       ['Team members', '🧑‍🔬', can('edit_site_content') && (() => cnt('staff_members'))],
       ['Custom blocks', '🧱', can('edit_site_content') && (() => cnt('site_blocks'))],
@@ -363,7 +363,7 @@
   }
   R.content = async (v, sub) => {
     sub = sub === 'research' ? 'research' : 'news';
-    v.innerHTML = '<h2 class="pt">News &amp; Research</h2><p class="psub">Write articles and research papers with the page builder. Everything is free to read. ' + (R.guide ? '<a href="#guide" style="color:var(--accent);text-decoration:underline">📘 Open the writing guide</a>' : '') + '</p><div class="seg"><a href="#content/news" class="' + (sub === 'news' ? 'on' : '') + '">📰 News</a><a href="#content/research" class="' + (sub === 'research' ? 'on' : '') + '">🔬 Researches</a></div><div id="cbox"><div class="loading">Loading…</div></div>';
+    v.innerHTML = '<h2 class="pt">News &amp; Research</h2><p class="psub">Write articles and research papers with the page builder. Everything is free to read. ' + (R.guide ? '<a href="#guide" style="color:var(--accent);text-decoration:underline">📘 Open the writing guide</a>' : '') + '</p><div class="seg"><a href="#content/news" class="' + (sub === 'news' ? 'on' : '') + '">📰 News</a><a href="#content/research" class="' + (sub === 'research' ? 'on' : '') + '">🔬 Research</a></div><div id="cbox"><div class="loading">Loading…</div></div>';
     await (sub === 'news' ? contentNews : contentResearch)($('#cbox'));
   };
   async function contentNews(box) {
@@ -385,7 +385,7 @@
     if (error) throw error;
     const list = data || [];
     box.innerHTML = '<div class="toolbar"><button class="btn btn-primary btn-sm" id="rnew">+ New research</button></div><div id="rlist2"></div>';
-    $('#rlist2').innerHTML = list.map(r => '<div class="rowitem ' + (r.published ? '' : 'dim') + '"><div class="grow"><b>' + esc(r.title) + '</b><small><span class="bdg">' + esc(HC.catLabel(HC.RES_CATS, r.category)) + '</span>' + fmt(r.created_at) + (r.authors ? ' · ' + esc(r.authors) : '') + (r.read_min ? ' · ' + r.read_min + ' min read' : '') + (r.published ? '' : ' · draft') + '</small></div><div class="acts"><button class="ib" data-e="' + r.id + '">Edit</button><button class="ib danger" data-d="' + r.id + '">Delete</button></div></div>').join('') || '<div class="empty">No researches yet.</div>';
+    $('#rlist2').innerHTML = list.map(r => '<div class="rowitem ' + (r.published ? '' : 'dim') + '"><div class="grow"><b>' + esc(r.title) + '</b><small>' + fmt(r.created_at) + (r.authors ? ' · ' + esc(r.authors) : '') + (r.read_min ? ' · ' + r.read_min + ' min read' : '') + (r.published ? '' : ' · draft') + '</small></div><div class="acts"><button class="ib" data-e="' + r.id + '">Edit</button><button class="ib danger" data-d="' + r.id + '">Delete</button></div></div>').join('') || '<div class="empty">No research yet.</div>';
     const reload = () => contentResearch(box);
     $('#rnew').onclick = () => openEditor('research', null, null, reload);
     $('#rlist2').onclick = async e => {
@@ -640,7 +640,7 @@
 
   async function webPages(box) {
     box.innerHTML = '<div class="pcards">' +
-      [['/', 'Landing page', 'Headings, founder info, buttons, colours, fonts, section order, extra items.'], ['/news', 'News', 'Page title and intro.'], ['/research', 'Researches', 'Page title and intro.'], ['/about/holomatrix', 'About Holomatrix', 'All Holomatrix text, FAQ answers and links.'], ['/about/holomatrix-team', 'Holomatrix Team', 'Heading and extra items. Add members in the Holomatrix Team tab.'],
+      [['/', 'Landing page', 'Headings, founder info, buttons, colours, fonts, section order, extra items.'], ['/news', 'News', 'Page title and intro.'], ['/research', 'Research', 'Page title and intro.'], ['/about/holomatrix', 'About Holomatrix', 'All Holomatrix text, FAQ answers and links.'], ['/about/holomatrix-team', 'Holomatrix Team', 'Heading and extra items. Add members in the Holomatrix Team tab.'],
         ['/clients/become-a-client', 'Clients', 'Title, intro and the payment warning text.'], ['/contribute/donate', 'Contribute → Donate', 'Edit the donation note and button labels.'], ['/contact/ai-support', 'Contact us', 'Title, intro and the AI knowledge box.'], ['/privacy', 'Privacy Policy', 'Click the text and edit it.'], ['/terms', 'Terms of Service', 'Click the text and edit it.']]
         .map(p => '<a class="card" href="' + p[0] + '"><h4>' + p[1] + '</h4><p>' + p[2] + '</p></a>').join('') + '</div>' +
       '<div class="panel" style="margin-top:20px"><h4>How the visual editor works</h4><p class="psub" style="margin:0">Open a page above while logged in, then click <b>✏️ Edit site</b> at the bottom. Click any text to type (a small bar above it changes its <b>colour and size</b>), click a picture to change it, and use <b>🎨 Design</b> to add text or image placeholders and social-link blocks, change colours, fonts, links and section order. Press <b>Save</b> and everyone sees it.</p></div>';
