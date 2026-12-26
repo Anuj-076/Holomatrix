@@ -7,6 +7,12 @@
 
   /* ============ AI support ============ */
   const BUSY = 'Holomatrix AI support is busy right now. Please try again in about 5 minutes, or use Staff support.';
+  /* AI answers sometimes come with markdown: **bold** shows as bold, "* item" lines become "• item", # headings and `code` marks are dropped. Everything is escaped first, so it is safe. */
+  const rich = t => esc(t)
+    .replace(/(^|\n)[ \t]*[*-][ \t]+/g, '$1• ')
+    .replace(/(^|\n)#{1,6}[ \t]+/g, '$1')
+    .replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`\n]+)`/g, '$1');
   function ai() {
     const KEY = 'holo-ai-chat'; let hist = []; try { hist = JSON.parse(sessionStorage.getItem(KEY) || '[]'); } catch (e) {}
     root.innerHTML = '<div class="ai"><div class="ai-head"><div><b>Holomatrix AI support</b><small>Ask about Holomatrix or this website. AI can make mistakes.</small></div><button class="btn btn-ghost btn-sm" id="aic">Clear</button></div>' +
@@ -16,7 +22,7 @@
     const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(hist.slice(-20))); } catch (e) {} };
     const draw = typing => {
       box.innerHTML = (hist.length ? '' : '<div class="cb them">How can I assist you?</div>') +
-        hist.map(m => '<div class="cb ' + (m.role === 'user' ? 'me' : 'them') + '">' + esc(m.content) + '</div>').join('') + (typing ? '<div class="cb them"><span class="typing"><i></i><i></i><i></i></span></div>' : '');
+        hist.map(m => '<div class="cb ' + (m.role === 'user' ? 'me' : 'them') + '">' + (m.role === 'user' ? esc(m.content) : rich(m.content)) + '</div>').join('') + (typing ? '<div class="cb them"><span class="typing"><i></i><i></i><i></i></span></div>' : '');
       box.scrollTop = box.scrollHeight;
     };
     async function send(text) {
