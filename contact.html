@@ -25,10 +25,16 @@
     <div class="cat-tabs" id="tabs"></div>
     <div id="ct"><div class="empty">Loading…</div></div>
 
-    <!-- Only people who can edit the website see this -->
+    <!-- Only admins see this: test the AI models, and read (or, with the "Edit website" permission, edit) the AI knowledge -->
     <section class="know" data-editor hidden>
       <h3>AI tools (only admins see this)</h3>
-      <div style="margin-top:18px"><button class="btn btn-ghost btn-sm" id="aitest" type="button">Test AI providers</button><div id="aitest-out" style="margin-top:12px"></div></div>
+      <div class="row" style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-ghost btn-sm" id="aitest" type="button">Test AI providers</button>
+        <button class="btn btn-ghost btn-sm" id="aitestall" type="button">Test every model (slow)</button>
+        <button class="btn btn-ghost btn-sm" id="aiknow" type="button">AI knowledge</button>
+      </div>
+      <div id="aitest-out" style="margin-top:12px"></div>
+      <div id="aiknow-out" style="margin-top:12px"></div>
     </section>
   </div></main>
   <div id="site-footer"></div>
