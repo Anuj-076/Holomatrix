@@ -405,9 +405,10 @@ async function runProviders(env, sys, msgs) {
   for (let i = G.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [G[i], G[j]] = [G[j], G[i]]; }
   const all = G.flat().concat(backups(env, sys, msgs));
   const errs = [], t0 = Date.now();
+  let tries = 0;   // Cloudflare's free plan allows 50 outside requests per visit, so at most 40 model tries
   if (!all.length) return { errs: ['No AI keys are set'] };
   for (const a of all) {
-    if (Date.now() - t0 > 26000) break;
+    if (Date.now() - t0 > 26000 || ++tries > 40) break;
     try { const t = await timeout(a.run(), 9000); if (t && String(t).trim()) return { text: String(t).trim(), via: a.prov + ':' + a.model }; errs.push(a.prov + ' ' + a.model + ': empty reply'); }
     catch (e) { errs.push(a.prov + ' ' + a.model + ': ' + String(e.message).slice(0, 140)); }
   }
@@ -440,19 +441,28 @@ async function aiChat(req, env) {
   return json({ reply: text, via: out.via });
 }
 
-/* The test checks the models. Providers run side by side, but the models of ONE provider run one after another,
-   so free-plan limits ("concurrent requests", "5 per minute") do not show up as false errors. Normally only the first 5 models
-   of each provider are tested (the rest are spare fallbacks); the "Test every model" button sends all:true and tests them all (slow). */
+/* The test checks the models. Cloudflare's free plan allows only 50 outside requests per visit to the Worker, so a test visit never tests more than about 35 models:
+   - normal test (no body): the first 5 models of each provider;
+   - {list:true}: only returns the full list of models (no AI calls);
+   - {items:[{prov,model},...]}: tests just those models (the browser sends the full list in small batches).
+   Providers run side by side, but the models of ONE provider run one after another, so free-plan limits ("5 per minute") do not show up as false errors. */
 async function aiTest(req, env) {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return json({ error: 'SUPABASE_URL or SUPABASE_ANON_KEY is missing in the Worker. Open /api/health.' }, 500);
   const a = await authUser(req, env, 'edit_site_content'); if (a.err) return a.err;
   const sys = 'Reply with the single word OK.', ping = [{ role: 'user', content: 'ping' }];
-  const body = await req.json().catch(() => ({})), cap = body && body.all ? 9999 : 5;
+  const body = await req.json().catch(() => ({}));
   const all = groups(env, sys, ping).flat().concat(backups(env, sys, ping));
+  if (body && body.list) return json({ list: all.map(x => ({ prov: x.prov, model: x.model })) });
+  let pick;
+  if (body && Array.isArray(body.items)) {
+    const want = new Set(body.items.map(i => i.prov + '|' + i.model));
+    pick = all.filter(x => want.has(x.prov + '|' + x.model)).slice(0, 30);
+  } else {
+    const seen = {}; pick = all.filter(x => (seen[x.prov] = (seen[x.prov] || 0) + 1) <= 5);
+  }
   const byProv = {};
-  all.forEach(x => { (byProv[x.prov] = byProv[x.prov] || []).push(x); });
-  Object.keys(byProv).forEach(k => { byProv[k] = byProv[k].slice(0, cap); });
+  pick.forEach(x => { (byProv[x.prov] = byProv[x.prov] || []).push(x); });
   const one = async x => {
     const t = Date.now();
     try { const r = await timeout(x.run(), 12000); return { provider: x.prov, model: x.model, ok: !!(r && String(r).trim()), ms: Date.now() - t, sample: String(r || '').slice(0, 30), error: (r && String(r).trim()) ? undefined : 'no reply' }; }
