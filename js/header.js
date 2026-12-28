@@ -52,15 +52,18 @@
     }).join('');
   }
 
+  let accessDone = false;
   function renderProfile() {
     const box = $('#hdr-pm');
-    if (!access) { box.innerHTML = '<a class="btn btn-primary btn-sm" href="/login"><span>Log in</span></a>'; return; }
-    const u = access.user, md = u.user_metadata || {};
+    /* a browser that is already logged in shows the avatar from the very first moment (taken from the saved session), never a "Log in" button */
+    const A = access || (!accessDone && window.HoloAuthHint ? { user: window.HoloAuthHint, isStaff: false } : null);
+    if (!A) { box.innerHTML = '<a class="btn btn-primary btn-sm" href="/login"><span>Log in</span></a>'; return; }
+    const u = A.user, md = u.user_metadata || {};
     const name = (profile && profile.full_name) || md.full_name || md.name || u.email || '', pic = (profile && profile.avatar_url) || md.avatar_url || md.picture;
     const av = pic && /^https:\/\//.test(pic) ? '<img src="' + esc(pic) + '" alt="" referrerpolicy="no-referrer">' : esc((name || '?').trim().charAt(0).toUpperCase());
     box.innerHTML = '<div class="pm"><button class="pm-btn" aria-haspopup="true" aria-expanded="false" aria-label="Account menu">' + av + '</button>' +
       '<div class="pm-drop"><div class="hn-card"><div class="pm-name"><b>' + esc(name) + '</b><small>' + (profile && profile.username ? '@' + esc(profile.username) : esc(u.email || '')) + '</small></div>' +
-      '<a href="/dashboard"><span>Dashboard</span></a>' + (access.isStaff ? '<a href="/admin"><span>Admin dashboard</span></a>' : '') + '<button data-logout><span>Log out</span></button></div></div></div>';
+      '<a href="/dashboard"><span>Dashboard</span></a>' + (A.isStaff ? '<a href="/admin"><span>Admin dashboard</span></a>' : '') + '<button data-logout><span>Log out</span></button></div></div></div>';
   }
 
   function setOpen(it, on) { it.classList.toggle('open', on); const a = it.querySelector('[aria-haspopup]'); if (a) a.setAttribute('aria-expanded', on); }
@@ -87,7 +90,8 @@
     $('#hdr-soc').innerHTML = socHtml(); renderNav(); renderProfile();
     Site.ready.then(() => { navSig = ''; $('#hdr-soc').innerHTML = socHtml(); renderNav(); });
     Site.accessReady.then(async a => {
-      access = a; navSig = ''; renderNav();
+      accessDone = true; access = a; navSig = ''; renderNav();
+      document.documentElement.classList.toggle('au-in', !!a); document.documentElement.classList.toggle('au-out', !a);
       document.querySelectorAll('[data-guest]').forEach(el => { el.hidden = !!a; });
       document.querySelectorAll('[data-user]').forEach(el => { el.hidden = !a; });
       document.querySelectorAll('[data-editor]').forEach(el => { el.hidden = !(a && a.can('edit_site_content')); });
