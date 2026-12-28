@@ -4,7 +4,7 @@
   d.classList.add('js');
 
   /* Never let the page be zoomed out or pushed sideways on phones.
-     Quick page curtain (about 0.5 s to cover 0.5 s to open). Hero title fades in without any blur. Scroll-reveal text a bit brighter.
+     Quick page curtain (about 0.5 s to cover, 0.5 s to open). Hero title fades in without any blur. Scroll-reveal text a bit brighter.
      Highlight colours: --hl (cyan, text) and --ul (royal blue, underlines/arrows/lines).
      Thin, quiet scrollbars everywhere. */
   try {
@@ -27,9 +27,26 @@
       '.js .is-ready .hero-title{opacity:1;transform:none!important;transition:opacity .5s ease,transform .5s ease!important}' +
       '.js .is-ready .hero-copy>*{transition:opacity .5s ease,transform .5s ease!important}' +
       '.js .is-ready .hero-copy>:nth-child(n){transition-delay:.05s!important}' +
-      '.scrub .w:not(.on){opacity:.34!important}';
+      '.scrub .w:not(.on){opacity:.34!important}' +
+      /* a visitor who is already logged in never sees the Sign up / Log in buttons, not even for a moment */
+      'html.au-in [data-guest]{display:none!important}';
     document.head.appendChild(fx);
   } catch (e) {}
+
+  /* ---- Was this browser already logged in? Read the saved session (no waiting for the server) so the page starts in the right state ---- */
+  try {
+    var hint = null;
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (/^sb-.+-auth-token$/.test(k)) {
+        var v = JSON.parse(localStorage.getItem(k) || 'null');
+        var u = v && (v.user || (v.currentSession && v.currentSession.user));
+        if (u && u.id) { hint = { id: u.id, email: u.email || '', user_metadata: u.user_metadata || {} }; break; }
+      }
+    }
+    window.HoloAuthHint = hint;
+    d.classList.add(hint ? 'au-in' : 'au-out');
+  } catch (e) { window.HoloAuthHint = null; }
 
   /* ---- Theme (system by default, user can override) ---- */
   var KEY = 'holo-theme';
