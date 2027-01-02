@@ -10,17 +10,17 @@
     "not_found_handling": "404-page",
     "run_worker_first": ["/api/*", "/landing", "/signup", "/tabs", "/news/*", "/research/*", "/about/*", "/clients/*", "/funds/*", "/contribute/*", "/contact/*"]
   },
+  "routes": [
+    { "pattern": "holomatrix.org", "custom_domain": true },
+    { "pattern": "www.holomatrix.org", "custom_domain": true }
+  ],
   "ai": { "binding": "AI" },
   "vars": {
     "SUPABASE_URL": "https://fywflsjzvzonhwsbrxef.supabase.co",
     "SUPABASE_ANON_KEY": "sb_publishable_FLkkogqHErEjhPYKm2f0yA_Rm3eH_UX",
-    "SITE_URL": "https://holomatrix.otbts20137.workers.dev",
+    "SITE_URL": "https://holomatrix.org",
     "BREVO_SENDER_EMAIL": "holomatrix.support@gmail.com",
     "BREVO_SENDER_NAME": "Holomatrix",
-    "GEMINI_MODEL": "gemini-3.1-flash-lite,gemini-3.5-flash-lite,gemini-3-flash-preview",
-    "GROQ_MODEL": "openai/gpt-oss-20b,openai/gpt-oss-120b",
-    "OPENROUTER_MODEL": "openrouter/free,google/gemma-4-31b-it:free",
-    "CF_AI_MODEL": "@cf/google/gemma-4-26b-a4b-it,@cf/qwen/qwen3.8-27b",
     "PAYPAL_ENV": "sandbox",
     "DONATE_NAME": "Holomatrix",
     "DONATE_MIN_INR": "50",
